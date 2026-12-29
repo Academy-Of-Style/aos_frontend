@@ -1,0 +1,34 @@
+/* Team test pages: /test and /test/[person] */
+.page { min-height: 100vh; background: var(--aos-green-tint-2); color: var(--aos-black); font-size: 16px; line-height: 1.55; }
+.header { padding: 32px max(20px, calc((100% - 760px) / 2)) 36px; background: var(--aos-green); color: var(--aos-white); }
+.header h1 { margin: 24px 0 10px; font-size: clamp(28px, 6vw, 40px); font-weight: 500; line-height: 1.15; text-wrap: balance; }
+.header p { max-width: 60ch; margin: 0; }
+.logo { width: 104px; height: auto; }
+.body { max-width: 800px; margin: 0 auto; padding: 24px 20px 64px; }
+.notice { padding: 18px 20px; border: 1px solid var(--aos-gold); border-radius: 10px; background: var(--aos-gold-tint); }
+.notice p { margin: 0 0 10px; font-weight: 600; }
+.notice ul { margin: 0; padding-left: 20px; list-style: disc; }
+.notice li + li { margin-top: 4px; }
+.progress { margin: 26px 0 8px; font-weight: 600; color: var(--aos-green); }
+.bar { display: block; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; appearance: none; background: var(--aos-line-15); }
+.bar::-webkit-progress-bar { background: var(--aos-line-15); }
+.bar::-webkit-progress-value { background: var(--aos-green); }
+.bar::-moz-progress-bar { background: var(--aos-green); }
+.tasks { display: grid; gap: 16px; margin: 22px 0 0; padding: 0; list-style: none; counter-reset: task; }
+.task { min-width: 0; padding: 20px; border: 1px solid var(--aos-line-15); border-radius: 10px; background: var(--aos-white); counter-increment: task; }
+.task[data-status='works'] { border-color: var(--aos-green); }
+.task[data-status='problem'] { border-color: var(--aos-gold); background: var(--aos-gold-tint); }
+.task h2, .send h2 { margin: 0 0 10px; color: var(--aos-green); font-size: 21px; line-height: 1.25; }
+ol.tasks .task h2::before { content: counter(task) '. '; }
+.steps { margin: 0; padding-left: 22px; list-style: decimal; }
+.steps li + li { margin-top: 4px; }
+.expect { margin: 12px 0 16px; color: var(--aos-text-70); }
+.open, .primary, .secondary, .answers button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--aos-green); border-radius: 8px; background: var(--aos-white); color: var(--aos-green); font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.open, .answers .primary, .answers button[aria-pressed='true'] { background: var(--aos-green); color: var(--aos-white); }
+.open:focus-visible, .secondary:focus-visible, .answers button:focus-visible, .note textarea:focus-visible { outline: 3px solid var(--aos-gold); outline-offset: 2px; }
+.answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.note { display: block; margin-top: 14px; font-size: 14px; }
+.note textarea { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--aos-text-45); border-radius: 8px; background: var(--aos-white); font: inherit; font-size: 16px; resize: vertical; }
+.send { margin-top: 32px; padding: 22px 20px; border-radius: 10px; background: var(--aos-white); border: 1px solid var(--aos-green); }
+.send p { margin: 0; }
+.message { min-height: 26px; margin-top: 10px; color: var(--aos-green); font-weight: 600; }

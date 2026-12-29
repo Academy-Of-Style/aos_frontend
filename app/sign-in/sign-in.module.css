@@ -130,6 +130,17 @@
   color: rgba(0, 0, 0, 0.7);
 }
 
+.welcome {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.7);
+  border-radius: 12px;
+  background: #f8f1da;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #000000;
+}
+
 .fields {
   display: flex;
   flex-direction: column;

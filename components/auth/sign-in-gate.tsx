@@ -36,7 +36,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (hasSession()) setOk(true)
-    else router.replace(`/sign-in?next=${encodeURIComponent(pathname || '/')}`)
+    else router.replace(`/sign-in?next=${encodeURIComponent((pathname || '/') + window.location.search)}`)
   }, [router, pathname])
 
   if (!ok) return null

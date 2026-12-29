@@ -8,10 +8,11 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { PondRipple, type PondRippleHandle } from '@/components/auth/pond-ripple'
 import { SESSION_KEY } from '@/components/auth/sign-in-gate'
+import { findAccount } from '@/components/auth/team-accounts'
 import styles from './sign-in.module.css'
 
 const COVER = '/auth/certificate-cover.jpg'
@@ -26,6 +27,20 @@ export default function SignInPage() {
   const [error, setError] = useState('')
   const [entering, setEntering] = useState(false)
   const [showReset, setShowReset] = useState(false)
+  const [welcome, setWelcome] = useState('')
+  const passwordRef = useRef<HTMLInputElement>(null)
+
+  // Arriving from Request access: fill the email and say the account is ready.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const fromQuery = q.get('email')
+    if (fromQuery) setEmail(fromQuery)
+    if (q.get('registered')) {
+      const account = fromQuery ? findAccount(fromQuery) : null
+      setWelcome(`Your account is ready${account ? `, ${account.firstName}` : ''}. Sign in with your new password to enter the workspace.`)
+      passwordRef.current?.focus()
+    }
+  }, [])
 
   const enter = (from: HTMLElement | null, method: 'password' | 'google') => {
     setEntering(true)
@@ -94,6 +109,12 @@ export default function SignInPage() {
             </p>
           </div>
 
+          {welcome && (
+            <p className={styles.welcome} role="status">
+              {welcome}
+            </p>
+          )}
+
           <div className={styles.fields}>
             <label className={styles.label}>
               Email
@@ -110,6 +131,7 @@ export default function SignInPage() {
             <label className={styles.label}>
               Password
               <input
+                ref={passwordRef}
                 type="password"
                 autoComplete="current-password"
                 placeholder="••••••••••"

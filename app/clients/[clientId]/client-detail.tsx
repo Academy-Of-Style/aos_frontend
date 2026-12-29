@@ -8,6 +8,10 @@ import {
 } from 'lucide-react'
 import { clients as sampleClients, getClientLifetimeValue, sampleInteractionsByClient, sampleMilestones, servicePurchases, wardrobeByClient, wardrobeProfilesByClient, type StyleMilestone } from '@/lib/sample-data'
 import { HealthScorePanel } from '@/components/health-score-panel'
+import { resolveRole, testerRole } from '@/components/auth/role-session'
+import { seedResponses } from '@/components/form-responses'
+import { readAddedClients } from '@/lib/added-clients'
+import { testPlanForRole } from '@/lib/test-plans'
 
 // NOTE ON DATA: this prototype has no backend/database. Everything below is kept in the
 // browser's localStorage so a profile survives a refresh, but it is still per-browser only -
@@ -65,20 +69,17 @@ function useLocalRecord<T>(key: string, clientId: string, fallback: T[]) {
   const [loaded, setLoaded] = useState(false)
   useEffect(() => { try { const saved = window.localStorage.getItem(key); if (saved) setStore(JSON.parse(saved)) } catch {} finally { setLoaded(true) } }, [key])
   useEffect(() => { if (!loaded) return; try { window.localStorage.setItem(key, JSON.stringify(store)) } catch { window.dispatchEvent(new CustomEvent('aos-storage-error')) } }, [key, store, loaded])
-  const items = store[clientId]?.length ? store[clientId] : fallback
+  const items = store[clientId] ?? fallback
   const setItems = (updater: (items: T[]) => T[]) => setStore((current) => ({ ...current, [clientId]: updater(current[clientId] ?? fallback) }))
   return [items, setItems] as const
 }
 
-export default function ClientDetailPage({ clientId, roleCode = 'founder_admin', showAll = false, prepareRecap = false }: { clientId: string; roleCode?: string; showAll?: boolean; prepareRecap?: boolean }) {
+export default function ClientDetailPage({ clientId, roleCode: requestedRole, showAll = false, prepareRecap = false }: { clientId: string; roleCode?: string; showAll?: boolean; prepareRecap?: boolean }) {
   const id = clientId as ClientId
-  const [browserClients, setBrowserClients] = useState<ClientBase[]>([])
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('aos-extra-clients')
-      if (saved) setBrowserClients(JSON.parse(saved) as ClientBase[])
-    } catch {}
-  }, [])
+  // Rendered inside SignInGate, so this only ever runs in the browser.
+  const [roleCode] = useState(() => resolveRole(requestedRole))
+  const [testPath] = useState(() => { const role = testerRole(); return role ? `/test/${testPlanForRole(role).slug}` : null })
+  const [browserClients] = useState<ClientBase[]>(readAddedClients)
   const client = browserClients.find((item) => item.id === id) ?? clients[id]
 
   const [activeTab, setActiveTab] = useState<Tab>('Overview')
@@ -116,14 +117,16 @@ export default function ClientDetailPage({ clientId, roleCode = 'founder_admin',
 
   // profile-page-only data
   const [profileStore, setProfileStore] = useState<Record<string, Profile>>({})
-  useEffect(() => { try { const saved = window.localStorage.getItem('aos-client-profiles'); if (saved) setProfileStore(JSON.parse(saved)) } catch {} }, [])
-  useEffect(() => { window.localStorage.setItem('aos-client-profiles', JSON.stringify(profileStore)) }, [profileStore])
-  const profile = profileStore[id] ?? (id === 'kato' ? { ...emptyProfile, birthday: 'December 22' } : id === 'tendai' ? { ...emptyProfile, occupation: 'Legal Counsel', location: 'Upper Hill', personalStyle: 'Modern classic' } : emptyProfile)
-  const setProfile = (patch: Partial<Profile>) => setProfileStore((current) => ({ ...current, [id]: { ...(current[id] ?? emptyProfile), ...patch } }))
+  const [profilesLoaded, setProfilesLoaded] = useState(false)
+  useEffect(() => { try { const saved = window.localStorage.getItem('aos-client-profiles'); if (saved) setProfileStore(JSON.parse(saved)) } catch {} setProfilesLoaded(true) }, [])
+  useEffect(() => { if (profilesLoaded) window.localStorage.setItem('aos-client-profiles', JSON.stringify(profileStore)) }, [profileStore, profilesLoaded])
+  const startingProfile: Profile = (id === 'kato' ? { ...emptyProfile, birthday: 'December 22' } : id === 'tendai' ? { ...emptyProfile, occupation: 'Legal Counsel', location: 'Upper Hill', personalStyle: 'Modern classic' } : emptyProfile)
+  const profile = { ...startingProfile, ...profileStore[id] }
+  const setProfile = (patch: Partial<Profile>) => setProfileStore((current) => ({ ...current, [id]: { ...(current[id] ?? startingProfile), ...patch } }))
   const sendIntakeForm = () => {
     try {
       const key = 'aos:form-responses'
-      const existing = JSON.parse(window.localStorage.getItem(key) ?? '[]') as Array<Record<string, unknown>>
+      const existing = JSON.parse(window.localStorage.getItem(key) ?? JSON.stringify(seedResponses)) as Array<Record<string, unknown>>
       const date = new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date())
       const entry = { id: crypto.randomUUID(), clientId: id, name: client.name, email: id === 'tendai' ? 'tendai.kariuki@example.com' : '', phone: '', form: selectedForm, receivedAt: date, consent: false, status: 'Sent', answers: [], accepted: [] }
       window.localStorage.setItem(key, JSON.stringify([entry, ...existing.filter((response) => !(response.clientId === id && response.form === selectedForm && response.status === 'Sent'))]))
@@ -136,7 +139,7 @@ export default function ClientDetailPage({ clientId, roleCode = 'founder_admin',
     if (decision === 'Accepted') setProfile({ [key as keyof Profile]: value })
     try {
       const storageKey = 'aos:form-responses'
-      const records = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]') as Array<{ id: string; clientId?: string; answers?: { key: string }[]; accepted?: string[]; status: string }>
+      const records = JSON.parse(window.localStorage.getItem(storageKey) ?? JSON.stringify(seedResponses)) as Array<{ id: string; clientId?: string; answers?: { key: string }[]; accepted?: string[]; status: string }>
       const response = records.find((record) => record.clientId === id && record.status === 'Needs review')
       if (response) {
         response.accepted = [...new Set([...(response.accepted ?? []), key])]
@@ -296,6 +299,7 @@ export default function ClientDetailPage({ clientId, roleCode = 'founder_admin',
     {storageMessage && <p className="storage-message" role="status">{storageMessage}</p>}
     <header className="client-detail-topbar">
       <Link href={`/?as=${roleCode}`} className="client-back"><ArrowLeft size={16} /> Back to workspace</Link>
+      {testPath && <a href={testPath} className="detail-outline" style={{ marginLeft: 'auto', marginRight: 12 }}>My test tasks</a>}
       <div className="detail-role"><span className="detail-avatar">{client.stylist.split(' ').map((p) => p[0]).join('')}</span><span style={{ fontSize: 10 }}>{client.stylist}</span></div>
     </header>
     <div className="client-detail-shell">
@@ -426,7 +430,7 @@ export default function ClientDetailPage({ clientId, roleCode = 'founder_admin',
         <p className="eyebrow">Projects & deliverables</p>
         <h2>Active engagements</h2>
         <p>{client.nextAction} is the current priority. Full project boards, tasks, and vendor tracking live in the workspace Projects view.</p>
-        <Link href="/?view=Projects" className="detail-outline" style={{ marginTop: 12, display: 'inline-flex' }}>View project history <ArrowUpRight size={13} /></Link>
+        <Link href={`/?as=${roleCode}&view=Projects`} className="detail-outline" style={{ marginTop: 12, display: 'inline-flex' }}>View project history <ArrowUpRight size={13} /></Link>
       </section>}
 
       {activeTab === 'Documents' && <section className="detail-card" style={{ marginTop: 0 }}>
@@ -477,7 +481,7 @@ export default function ClientDetailPage({ clientId, roleCode = 'founder_admin',
         <div className="detail-stat"><span>Relationship stage</span><strong>{client.health}</strong></div>
         <div className="detail-stat"><span>Next action</span><strong>{client.nextAction}</strong></div>
         <p style={{ marginTop: 14 }}>Invoices and receipts for {client.name} are stored under Documents. Full accounts-receivable tracking is in the workspace Finance view.</p>
-        <Link href="/?view=Finance" className="detail-outline" style={{ marginTop: 4, display: 'inline-flex' }}>Open finance workspace <ArrowUpRight size={13} /></Link>
+        {roleCode !== 'stylist' && <Link href={`/?as=${roleCode}&view=Finance`} className="detail-outline" style={{ marginTop: 4, display: 'inline-flex' }}>Open finance workspace <ArrowUpRight size={13} /></Link>}
       </section>}
     </div>
     {sendFormOpen && <div className="modal-backdrop" onClick={() => setSendFormOpen(false)}><section className="profile-modal aos-form-modal" role="dialog" aria-modal="true" aria-label="Send intake form" onClick={(event) => event.stopPropagation()}><button type="button" className="modal-close" aria-label="Close" onClick={() => setSendFormOpen(false)}><X size={18} /></button><div className="modal-header"><div><p className="eyebrow">Client forms</p><h2>Send intake form</h2></div></div><p className="aos-modal-copy">Choose a form to send to {client.name}. Sending is recorded in this browser prototype.</p><div className="aos-send-form-list">{['Intake questionnaire', 'Style Assessment Diagnostic'].map((formName) => <button type="button" key={formName} className={`aos-send-form-option ${selectedForm === formName ? 'selected' : ''}`} onClick={() => setSelectedForm(formName)}><span><b>{formName}</b><small>{formName === 'Intake questionnaire' ? 'Client context and style preferences' : 'Style identity and diagnostic responses'}</small></span><span className={`aos-form-status ${id === 'tendai' && formName === 'Intake questionnaire' ? 'status-needs-review' : formNotice.includes(formName) ? 'status-sent' : 'status-sent'}`}>{id === 'tendai' && formName === 'Intake questionnaire' ? 'Needs review' : formNotice.includes(formName) ? 'Sent' : 'Sent'}</span></button>)}</div>{formNotice && <p className="aos-send-confirmation" role="status">{formNotice}</p>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={() => setSendFormOpen(false)}>Cancel</button><button type="button" className="primary-button" onClick={sendIntakeForm}><ClipboardList size={14} /> Send form</button></div></section></div>}
